@@ -59,6 +59,28 @@ val g = AdRev.sin (AdRev.mul x y)     (* sin(x*y) *)
 AdRev.grad g 0     (* d/dx = y*cos(x*y) *)
 ```
 
+## Example
+
+`make example` builds and runs [`examples/demo.sml`](examples/demo.sml), which
+builds the expression f(x,y) = x^2 + sin(y), reads off its value and gradient,
+and exercises the transcendental/power helpers (output is byte-identical
+under MLton and Poly/ML):
+
+```
+f(x,y) = x^2 + sin(y) at x=3.0, y=2.0:
+  value f     = 9.909297
+  grad f 1    = 6.000000  (df/dx = 2x)
+  grad f 2    = ~0.416147  (df/dy = cos(y))
+  gradAll f   = [6.000000, ~0.416147]
+
+Transcendental / power helpers:
+  exp(const 1.0)          = 2.718282
+  pow x 3.0 value         = 27.000000
+  pow x 3.0 grad wrt id1  = 27.000000  (d/dx x^3 = 3x^2)
+  sqrt(const 4.0)         = 2.000000
+  log(const 10.0)         = 2.302585
+```
+
 ## Scope and limitations
 
 - Operations provided: `var`/`const`, `add`/`sub`/`mul`/`divide`/`neg`/`recip`,
