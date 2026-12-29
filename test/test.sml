@@ -115,6 +115,16 @@ fun run () = let
   val () = same "d(1/o)/dx = 0 at o = 0 (divide)" (0.0, A.grad (A.divide (A.const 1.0) o1) 0)
   val () = same "d(inf * o)/dx = 0" (0.0, A.grad (A.mul (A.const Real.posInf) o1) 0)
 
+  val () = same "d(inf * o)/dx = 0 (scale)" (0.0, A.grad (A.scale Real.posInf o1) 0)
+  (* a zero partial of a variable that is there is not independence *)
+  val sq = A.mul o1 o1
+  fun isNan name r = check name (Real.isNan r)
+  val () = isNan "d(log o^2)/do is not 0 at o = 0" (A.grad (A.log sq) 1)
+  val () = isNan "d(sqrt o^2)/do is not 0 at o = 0" (A.grad (A.sqrt sq) 1)
+  val () = isNan "d(1/o^2)/do is not 0 at o = 0" (A.grad (A.recip sq) 1)
+  val () = isNan "d(1/o^2)/do is not 0 at o = 0 (divide)" (A.grad (A.divide (A.const 1.0) sq) 1)
+  val () = same "d(log o^2)/dx = 0 at o = 0" (0.0, A.grad (A.log sq) 0)
+
   val () = section "pow at base 0 and at a negative base"
   val z0 = A.var 0.0 0
   val () = same "value 0^0 = 1" (1.0, A.value (A.pow z0 0.0))
