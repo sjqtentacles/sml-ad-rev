@@ -8,6 +8,11 @@ struct
   fun grad (t : t) (id : int) : real = (#deriv t) id
   fun gradAll (t : t) (ids : int list) : real list = List.map (#deriv t) ids
 
+  (* Local derivative times operand partial. A partial of zero means the operand
+     does not depend on the variable, so the product is zero even when the local
+     derivative is infinite (where IEEE gives inf * 0.0 = nan). *)
+  fun times (g : real, d : real) : real = if Real.== (d, 0.0) then 0.0 else g * d
+
   fun add (tA : t) (tB : t) : t =
     let val {scalar=sa, deriv=da} = tA val {scalar=sb, deriv=db} = tB
     in { scalar = sa + sb, deriv = fn i => da i + db i } end
@@ -18,22 +23,27 @@ struct
 
   fun mul (tA : t) (tB : t) : t =
     let val {scalar=sa, deriv=da} = tA val {scalar=sb, deriv=db} = tB
-    in { scalar = sa * sb, deriv = fn i => sb * (da i) + sa * (db i) } end
+    in { scalar = sa * sb, deriv = fn i => times (sb, da i) + times (sa, db i) } end
 
   fun neg (tA : t) : t =
     let val {scalar=sa, deriv=da} = tA
     in { scalar = ~sa, deriv = fn i => ~ (da i) } end
 
-  (* d/dx (a / b) = (a' b - a b') / b^2 *)
+  (* d/dx (a / b) = (a' - (a / b) b') / b, a form that never squares b: b^2
+     overflows or underflows long before the derivative does. *)
   fun divide (tA : t) (tB : t) : t =
     let val {scalar=sa, deriv=da} = tA val {scalar=sb, deriv=db} = tB
-    in { scalar = sa / sb,
-         deriv = fn i => (da i * sb - sa * db i) / (sb * sb) } end
+        val q = sa / sb
+        fun over n = if Real.== (n, 0.0) then 0.0 else n / sb
+    in { scalar = q, deriv = fn i => over (da i - times (q, db i)) } end
 
-  (* d/dx (1 / a) = -a' / a^2 *)
+  (* d/dx (1 / a) = -(a' / a) / a, again without squaring a *)
   fun recip (tA : t) : t =
     let val {scalar=sa, deriv=da} = tA
-    in { scalar = 1.0 / sa, deriv = fn i => ~ (da i) / (sa * sa) } end
+    in { scalar = 1.0 / sa, 
+         deriv = fn i =>
+           let val d = da i
+           in if Real.== (d, 0.0) then 0.0 else ~ (d / sa) / sa end } end
 
   fun scale (c : real) (tA : t) : t =
     let val {scalar=sa, deriv=da} = tA
@@ -47,7 +57,7 @@ struct
      rule gives (g . f)'(i) = g'(x) * f'(i). *)
   fun chain (v : real) (gprime : real) (tA : t) : t =
     let val {scalar=_, deriv=da} = tA
-    in { scalar = v, deriv = fn i => gprime * (da i) } end
+    in { scalar = v, deriv = fn i => times (gprime, da i) } end
 
   fun exp (tA : t) : t =
     let val sa = #scalar tA val e = Math.exp sa
@@ -73,8 +83,10 @@ struct
     let val sa = #scalar tA val r = Math.sqrt sa
     in chain r (0.5 / r) tA end
 
-  (* d/dx (a^p) = p * a^(p-1) * a' *)
+  (* d/dx (a^p) = p * a^(p-1) * a'; a^0 is the constant 1, also at a = 0 where
+     a^(p-1) is infinite *)
   fun pow (tA : t) (p : real) : t =
     let val sa = #scalar tA
-    in chain (Math.pow (sa, p)) (p * Math.pow (sa, p - 1.0)) tA end
+        val g = if Real.== (p, 0.0) then 0.0 else p * Math.pow (sa, p - 1.0)
+    in chain (Math.pow (sa, p)) g tA end
 end

@@ -102,4 +102,31 @@ fun run () = let
   val () = checkRealTol 1E~9 "value sin(xy)" (Math.sin 6.0, A.value comp)
   val () = checkRealTol 1E~9 "df/dx = y cos(xy)" (3.0 * Math.cos 6.0, A.grad comp 0)
   val () = checkRealTol 1E~9 "df/dy = x cos(xy)" (2.0 * Math.cos 6.0, A.grad comp 1)
+
+  val () = section "infinite local derivatives stay with their own variable"
+  fun same name (expected, actual) = check name (Real.== (expected, actual))
+  val x1 = A.var 1.0 0
+  val o1 = A.var 0.0 1
+  val () = same "d(x + sqrt o)/dx = 1 at o = 0" (1.0, A.grad (A.add x1 (A.sqrt o1)) 0)
+  val () = same "d(x + sqrt o)/do = inf at o = 0" (Real.posInf, A.grad (A.add x1 (A.sqrt o1)) 1)
+  val () = same "d(sqrt 0)/dx = 0" (0.0, A.grad (A.sqrt (A.const 0.0)) 0)
+  val () = same "d(x + log o)/dx = 1 at o = 0" (1.0, A.grad (A.add x1 (A.log o1)) 0)
+  val () = same "d(1/o)/dx = 0 at o = 0" (0.0, A.grad (A.recip o1) 0)
+  val () = same "d(1/o)/dx = 0 at o = 0 (divide)" (0.0, A.grad (A.divide (A.const 1.0) o1) 0)
+  val () = same "d(inf * o)/dx = 0" (0.0, A.grad (A.mul (A.const Real.posInf) o1) 0)
+
+  val () = section "pow at base 0 and at a negative base"
+  val z0 = A.var 0.0 0
+  val () = same "value 0^0 = 1" (1.0, A.value (A.pow z0 0.0))
+  val () = same "p = 0" (0.0, A.grad (A.pow z0 0.0) 0)
+  val () = same "p = 1" (1.0, A.grad (A.pow z0 1.0) 0)
+  val () = same "p = 2" (0.0, A.grad (A.pow z0 2.0) 0)
+  val () = same "p = 0.5" (Real.posInf, A.grad (A.pow z0 0.5) 0)
+  val () = checkRealTol 1E~9 "p = 3 at -2" (12.0, A.grad (A.pow (A.var ~2.0 0) 3.0) 0)
+
+  val () = section "quotients of very small and very large values"
+  fun ratio name (expected, actual) = checkRealTol 1E~9 name (1.0, actual / expected)
+  val () = ratio "d(x / 1e-200)/dx" (1E200, A.grad (A.divide x1 (A.const 1E~200)) 0)
+  val () = ratio "d(x / 1e200)/dx" (1E~200, A.grad (A.divide x1 (A.const 1E200)) 0)
+  val () = ratio "d(1 / 1e200 x)/dx" (~1E~200, A.grad (A.recip (A.scale 1E200 x1)) 0)
 in Harness.run () end end
